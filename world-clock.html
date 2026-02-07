@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>World Clock</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-image: url('https://eoimages.gsfc.nasa.gov/images/imagerecords/57000/57723/globe_east_2048.jpg');
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
+            filter: blur(8px) brightness(0.7);
+            z-index: -1;
+        }
+
+        .container {
+            background: rgba(0, 0, 0, 0.85);
+            backdrop-filter: blur(40px);
+            -webkit-backdrop-filter: blur(40px);
+            border-radius: 20px;
+            padding: 0;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
+            max-width: 500px;
+            width: 100%;
+            overflow: hidden;
+        }
+
+        .banner {
+            width: 100%;
+            height: 200px;
+            overflow: hidden;
+            border-radius: 20px 20px 0 0;
+        }
+
+        .banner img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            object-position: center;
+        }
+
+        .header {
+            padding: 25px 20px 15px 20px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        h1 {
+            color: white;
+            font-size: 2em;
+            font-weight: 700;
+            letter-spacing: -0.5px;
+        }
+
+        .clock-list {
+            padding: 0;
+        }
+
+        .clock-item {
+            display: flex;
+            align-items: center;
+            padding: 15px 20px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            transition: background 0.2s ease;
+        }
+
+        .clock-item:hover {
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .clock-item:last-child {
+            border-bottom: none;
+        }
+
+        .analog-clock {
+            flex-shrink: 0;
+            margin-right: 20px;
+        }
+
+        .clock-info {
+            flex: 1;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .city-details {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .time-diff {
+            color: rgba(255, 255, 255, 0.6);
+            font-size: 0.9em;
+            margin-bottom: 2px;
+        }
+
+        .city-name {
+            color: white;
+            font-size: 1.3em;
+            font-weight: 500;
+            letter-spacing: -0.3px;
+        }
+
+        .time-display {
+            text-align: right;
+        }
+
+        .digital-time {
+            color: white;
+            font-size: 2em;
+            font-weight: 300;
+            font-variant-numeric: tabular-nums;
+            letter-spacing: -0.5px;
+            line-height: 1;
+        }
+
+        .day-indicator {
+            color: rgba(255, 255, 255, 0.6);
+            font-size: 0.85em;
+            margin-top: 2px;
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                max-width: 100%;
+            }
+
+            h1 {
+                font-size: 1.5em;
+            }
+
+            .digital-time {
+                font-size: 1.5em;
+            }
+
+            .city-name {
+                font-size: 1.1em;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="banner">
+            <img src="earth-banner.png" alt="Earth from Space">
+        </div>
+        <div class="header">
+            <h1>World Clock</h1>
+        </div>
+        <div class="clock-list" id="clock-list"></div>
+    </div>
+
+    <script>
+        const cities = [
+            { id: 'new-york', name: 'New York', timezone: 'America/New_York' },
+            { id: 'brisbane', name: 'Brisbane', timezone: 'Australia/Brisbane' },
+            { id: 'vienna', name: 'Vienna', timezone: 'Europe/Vienna' },
+            { id: 'sao-paulo', name: 'São Paulo', timezone: 'America/Sao_Paulo' },
+            { id: 'tokyo', name: 'Tokyo', timezone: 'Asia/Tokyo' }
+        ];
+
+        function drawAnalogClock(canvas, hours, minutes, seconds) {
+            const ctx = canvas.getContext('2d');
+            const centerX = canvas.width / 2;
+            const centerY = canvas.height / 2;
+            const radius = canvas.width / 2 - 4;
+
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Draw clock face
+            ctx.beginPath();
+            ctx.arc(centerX, centerY, radius, 0, 2 * Math.PI);
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.3)';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.05)';
+            ctx.fill();
+
+            // Draw hour markers
+            for (let i = 0; i < 12; i++) {
+                const angle = (i * 30 - 90) * Math.PI / 180;
+                const markerLength = i % 3 === 0 ? 8 : 4;
+                const startX = centerX + (radius - markerLength) * Math.cos(angle);
+                const startY = centerY + (radius - markerLength) * Math.sin(angle);
+                const endX = centerX + radius * Math.cos(angle);
+                const endY = centerY + radius * Math.sin(angle);
+
+                ctx.beginPath();
+                ctx.moveTo(startX, startY);
+                ctx.lineTo(endX, endY);
+                ctx.strokeStyle = i % 3 === 0 ? 'rgba(255, 255, 255, 0.8)' : 'rgba(255, 255, 255, 0.4)';
+                ctx.lineWidth = i % 3 === 0 ? 2 : 1;
+                ctx.stroke();
+            }
+
+            // Draw hour hand
+            const hourAngle = ((hours % 12) + minutes / 60) * 30 - 90;
+            drawHand(ctx, centerX, centerY, hourAngle, radius * 0.5, 3, 'rgba(255, 255, 255, 0.9)');
+
+            // Draw minute hand
+            const minuteAngle = (minutes + seconds / 60) * 6 - 90;
+            drawHand(ctx, centerX, centerY, minuteAngle, radius * 0.7, 2.5, 'rgba(255, 255, 255, 0.9)');
+
+            // Draw second hand
+            const secondAngle = seconds * 6 - 90;
+            drawHand(ctx, centerX, centerY, secondAngle, radius * 0.75, 1, '#ff6b6b');
+
+            // Draw center dot
+            ctx.beginPath();
+            ctx.arc(centerX, centerY, 4, 0, 2 * Math.PI);
+            ctx.fillStyle = '#ff6b6b';
+            ctx.fill();
+        }
+
+        function drawHand(ctx, x, y, angle, length, width, color) {
+            const radians = angle * Math.PI / 180;
+            ctx.beginPath();
+            ctx.moveTo(x, y);
+            ctx.lineTo(
+                x + length * Math.cos(radians),
+                y + length * Math.sin(radians)
+            );
+            ctx.strokeStyle = color;
+            ctx.lineWidth = width;
+            ctx.lineCap = 'round';
+            ctx.stroke();
+        }
+
+        function getTimeDifference(timezone) {
+            const localDate = new Date();
+            const targetDate = new Date(localDate.toLocaleString('en-US', { timeZone: timezone }));
+            const localTime = new Date(localDate.toLocaleString('en-US'));
+
+            const diffHours = Math.round((targetDate - localTime) / (1000 * 60 * 60));
+
+            if (diffHours === 0) return 'Same Time';
+            if (diffHours > 0) return `+${diffHours} Hours`;
+            return `${diffHours} Hours`;
+        }
+
+        function getDayIndicator(timezone) {
+            const now = new Date();
+            const localDay = new Date().getDate();
+            const targetDay = new Date(now.toLocaleString('en-US', { timeZone: timezone })).getDate();
+
+            if (targetDay > localDay) return 'Tomorrow';
+            if (targetDay < localDay) return 'Yesterday';
+            return 'Today';
+        }
+
+        function createClockElement(city) {
+            const clockItem = document.createElement('div');
+            clockItem.className = 'clock-item';
+
+            const canvas = document.createElement('canvas');
+            canvas.width = 70;
+            canvas.height = 70;
+            canvas.className = 'analog-clock';
+            canvas.id = `clock-${city.id}`;
+
+            const clockInfo = document.createElement('div');
+            clockInfo.className = 'clock-info';
+
+            const cityDetails = document.createElement('div');
+            cityDetails.className = 'city-details';
+
+            const timeDiff = document.createElement('div');
+            timeDiff.className = 'time-diff';
+            timeDiff.id = `diff-${city.id}`;
+
+            const cityName = document.createElement('div');
+            cityName.className = 'city-name';
+            cityName.textContent = city.name;
+
+            cityDetails.appendChild(timeDiff);
+            cityDetails.appendChild(cityName);
+
+            const timeDisplay = document.createElement('div');
+            timeDisplay.className = 'time-display';
+
+            const digitalTime = document.createElement('div');
+            digitalTime.className = 'digital-time';
+            digitalTime.id = `time-${city.id}`;
+
+            const dayIndicator = document.createElement('div');
+            dayIndicator.className = 'day-indicator';
+            dayIndicator.id = `day-${city.id}`;
+
+            timeDisplay.appendChild(digitalTime);
+            timeDisplay.appendChild(dayIndicator);
+
+            clockInfo.appendChild(cityDetails);
+            clockInfo.appendChild(timeDisplay);
+
+            clockItem.appendChild(canvas);
+            clockItem.appendChild(clockInfo);
+
+            return clockItem;
+        }
+
+        function updateClocks() {
+            cities.forEach(city => {
+                const now = new Date();
+                const timeStr = now.toLocaleString('en-US', {
+                    timeZone: city.timezone,
+                    hour: 'numeric',
+                    minute: '2-digit',
+                    hour12: true
+                });
+
+                const timeParts = now.toLocaleString('en-US', {
+                    timeZone: city.timezone,
+                    hour: 'numeric',
+                    minute: 'numeric',
+                    second: 'numeric',
+                    hour12: false
+                }).split(':');
+
+                const hours = parseInt(timeParts[0]);
+                const minutes = parseInt(timeParts[1]);
+                const seconds = parseInt(timeParts[2]);
+
+                const canvas = document.getElementById(`clock-${city.id}`);
+                if (canvas) {
+                    drawAnalogClock(canvas, hours, minutes, seconds);
+                }
+
+                const timeElement = document.getElementById(`time-${city.id}`);
+                if (timeElement) {
+                    timeElement.textContent = timeStr;
+                }
+
+                const diffElement = document.getElementById(`diff-${city.id}`);
+                if (diffElement) {
+                    diffElement.textContent = getTimeDifference(city.timezone);
+                }
+
+                const dayElement = document.getElementById(`day-${city.id}`);
+                if (dayElement) {
+                    dayElement.textContent = getDayIndicator(city.timezone);
+                }
+            });
+        }
+
+        // Initialize
+        const clockList = document.getElementById('clock-list');
+        cities.forEach(city => {
+            clockList.appendChild(createClockElement(city));
+        });
+
+        updateClocks();
+        setInterval(updateClocks, 1000);
+    </script>
+</body>
+</html>
